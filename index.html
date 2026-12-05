@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://remotive.com https://www.arbeitnow.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>IntHub – Internship Finder</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#14161f;--mut:#667;--pri:#4f46e5;--bd:#e3e5ee;--ok:#16a34a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#181b25;--tx:#eceef6;--mut:#99a;--pri:#818cf8;--bd:#2a2e3d}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 18px;font-weight:700;font-size:20px;border-bottom:1px solid var(--bd);background:var(--card)}
+nav{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{border:0;background:none;color:var(--mut);padding:8px 14px;border-radius:99px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--pri);color:#fff}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;max-width:100%}
+input.grow{flex:1;min-width:160px}textarea{width:100%}
+button.b{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.g{background:none;color:var(--pri);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+h3{margin:0 0 2px;font-size:16px}.mut{color:var(--mut);font-size:13px}
+.tag{display:inline-block;background:var(--bg);border:1px solid var(--bd);border-radius:99px;padding:1px 9px;font-size:12px;margin:2px 4px 2px 0}
+.score{font-weight:700;color:var(--ok)}a{color:var(--pri)}
+
+.job{background:#fff;color:#14161f;border:1px solid #e6e8f5;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 2px 12px rgba(80,80,160,.10)}
+.job h3{font-size:22px;font-weight:800;margin:0 0 6px;line-height:1.25}
+.job .sub{font-size:17px;margin-bottom:10px}
+.job .line{display:flex;align-items:center;gap:10px;color:#4a5063;margin:6px 0;font-size:16px}
+.job .line svg{width:20px;height:20px;flex:none;stroke:#7a8299;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.job .line span{flex:1;min-width:0;overflow-wrap:anywhere}
+.chev{border:0;background:none;cursor:pointer;padding:6px;margin-left:auto}
+.chev svg{stroke:#009688!important;stroke-width:3!important;width:18px!important;height:18px!important;transition:transform .2s}
+.chev.open svg{transform:rotate(90deg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border-radius:6px;padding:5px 10px;font-weight:600;font-size:14px;border:1px solid #dde0ea;color:#7a8299}
+.chip.new{background:#eeeefe;border-color:#eeeefe;color:#7b7fc4}
+.chip.m{background:#e6f6f4;border-color:#e6f6f4;color:#00796b}
+.typ{color:#7a8299;font-weight:700;font-size:16px;padding:12px 0;border-top:1px solid #e6e8f5;border-bottom:1px solid #e6e8f5}
+.jdesc{color:#4a5063;font-size:14px;margin:12px 0 0}
+.act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.apply{margin-left:auto;background:#009688;color:#fff!important;text-decoration:none;font-weight:700;font-size:17px;padding:12px 26px;border-radius:99px}
+.job .g{color:#4f46e5;border-color:#dde0ea;background:#fff}
+.job select{background:#f6f7fb;color:#14161f;border-color:#dde0ea}
+</style>
+</head>
+<body>
+<header>IntHub <span class="mut" style="font-weight:400">· internship &amp; job finder</span></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+"use strict";
+/* ---------- tiny helpers (everything is built with textContent => no XSS) ---------- */
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
+const strip = (html) => { const d = new DOMParser().parseFromString(String(html || ""), "text/html"); return (d.body.textContent || "").replace(/\s+/g, " ").trim(); };
+const load = (k, d) => { try { const v = localStorage.getItem("inthub_" + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem("inthub_" + k, JSON.stringify(v)); } catch {} };
+
+/* ---------- state ---------- */
+let profile = load("profile", { name: "", skills: [], resume: "" });
+let saved = load("saved", {});          // id -> job
+let apps = load("apps", {});            // id -> {job, status}
+let jobs = [], tab = "jobs", loading = false, error = "";
+const STATUSES = ["applied", "interviewing", "accepted", "rejected"];
+
+/* ---------- data: public job APIs, called straight from the browser ---------- */
+async function fetchJobs(q) {
+  loading = true; error = ""; render();
+  const out = [];
+  const tasks = [
+    fetch("https://remotive.com/api/remote-jobs?limit=60&search=" + encodeURIComponent(q || "intern"))
+      .then((r) => r.json())
+      .then((d) => (d.jobs || []).forEach((j) => out.push({
+        id: "rem-" + j.id, title: j.title, company: j.company_name, location: j.candidate_required_location || "Remote",
+        remote: true, url: j.url, tags: j.tags || [], text: strip(j.description), source: "Remotive",
+        salary: j.salary || "", type: j.job_type || "", date: Date.parse(j.publication_date) || 0 }))),
+    fetch("https://www.arbeitnow.com/api/job-board-api")
+      .then((r) => r.json())
+      .then((d) => (d.data || []).forEach((j) => {
+        const hay = (j.title + " " + (j.tags || []).join(" ")).toLowerCase();
+        if (!q || hay.includes(q.toLowerCase()))
+          out.push({ id: "arb-" + j.slug, title: j.title, company: j.company_name, location: j.location || "",
+            remote: !!j.remote, url: j.url, tags: j.tags || [], text: strip(j.description), source: "Arbeitnow",
+            salary: "", type: (j.job_types || [])[0] || "", date: (j.created_at || 0) * 1000 });
+      })),
+  ];
+  const res = await Promise.allSettled(tasks);
+  if (res.every((r) => r.status === "rejected")) error = "Could not load jobs. Check your internet connection and try again.";
+  jobs = out; loading = false; render();
+}
+
+function score(j) {
+  const sk = profile.skills; if (!sk.length) return null;
+  const hay = (j.title + " " + j.tags.join(" ") + " " + j.text).toLowerCase();
+  const hit = sk.filter((s) => hay.includes(s.toLowerCase()));
+  return { pct: Math.round((hit.length / sk.length) * 100), hit };
+}
+
+/* ---------- views ---------- */
+const ICON = {
+  brief: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+};
+// icons are constant strings defined above (never user data)
+const icon = (k) => document.importNode(new DOMParser().parseFromString(ICON[k], "image/svg+xml").documentElement, true);
+const fmtType = (t) => String(t || "").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+function jobCard(j, extra) {
+  const sc = score(j), link = safeUrl(j.url);
+  const isNew = j.date && Date.now() - j.date < 7 * 864e5;
+  const detail = (sc && sc.hit.length ? "Matches your skills: " + sc.hit.join(", ") + ". " : "") +
+    j.text.slice(0, 500) + (j.text.length > 500 ? "…" : "");
+  const desc = h("p", { class: "jdesc", hidden: "" }, detail);
+  const chev = h("button", { class: "chev", "aria-label": "Show details", onclick: () => { desc.hidden = !desc.hidden; chev.classList.toggle("open"); } }, icon("chev"));
+  return h("div", { class: "job" },
+    h("h3", {}, j.title),
+    j.salary ? h("div", { class: "sub" }, h("b", {}, j.salary)) : null,
+    h("div", { class: "line" }, icon("brief"), h("span", {}, j.company || "Company not listed"), chev),
+    h("div", { class: "line" }, icon("pin"), h("span", {}, j.location || "Location not listed")),
+    h("div", { class: "chips" },
+      isNew ? h("span", { class: "chip new" }, "New Job") : null,
+      j.remote ? h("span", { class: "chip" }, "Remote") : null,
+      h("span", { class: "chip" }, j.source),
+      sc ? h("span", { class: "chip m" }, sc.pct + "% match") : null),
+    h("div", { class: "typ" }, fmtType(j.type) || "Type not listed"),
+    desc,
+    h("div", { class: "act" }, extra,
+      link ? h("a", { class: "apply", href: link, target: "_blank", rel: "noopener noreferrer" }, "Apply Now") : null));
+}
+
+function viewJobs() {
+  const q = h("input", { class: "grow", placeholder: "Search e.g. python, design, data…", value: viewJobs.q || "" });
+  const rem = h("select", {}, h("option", { value: "" }, "All"), h("option", { value: "1" }, "Remote only"));
+  rem.value = viewJobs.rem || "";
+  const go = () => { viewJobs.q = q.value.trim(); viewJobs.rem = rem.value; fetchJobs(viewJobs.q); };
+  q.addEventListener("keydown", (e) => e.key === "Enter" && go());
+  const list = jobs.filter((j) => !viewJobs.rem || j.remote)
+    .map((j) => ({ j, s: score(j) })).sort((a, b) => (b.s?.pct || 0) - (a.s?.pct || 0));
+  return [
+    h("div", { class: "card row" }, q, rem, h("button", { class: "b", onclick: go }, "Search")),
+    loading ? h("p", { class: "mut" }, "Loading jobs…") : null,
+    error ? h("p", { style: "color:#dc2626" }, error) : null,
+    !loading && !error && !jobs.length ? h("p", { class: "mut" }, "Press Search to load opportunities.") : null,
+    list.map(({ j }) => jobCard(j, [
+      h("button", { class: "g", onclick: () => { saved[j.id] ? delete saved[j.id] : (saved[j.id] = j); save("saved", saved); render(); } }, saved[j.id] ? "★ Saved" : "☆ Save"),
+      h("button", { class: "g", onclick: () => { if (!apps[j.id]) apps[j.id] = { job: j, status: "applied" }; save("apps", apps); tab = "apps"; render(); } }, apps[j.id] ? "Tracked ✓" : "Track application"),
+    ])),
+  ];
+}
+
+const viewSaved = () => {
+  const l = Object.values(saved);
+  return l.length ? l.map((j) => jobCard(j, h("button", { class: "g", onclick: () => { delete saved[j.id]; save("saved", saved); render(); } }, "Remove")))
+    : [h("p", { class: "mut" }, "Nothing saved yet. Save jobs from the Jobs tab.")];
+};
+
+const viewApps = () => {
+  const l = Object.entries(apps);
+  const counts = STATUSES.map((s) => h("span", { class: "tag" }, s + ": " + l.filter(([, a]) => a.status === s).length));
+  return [h("div", {}, counts),
+    ...(l.length ? l.map(([id, a]) => {
+      const sel = h("select", { onchange: () => { a.status = sel.value; save("apps", apps); render(); } },
+        STATUSES.map((s) => h("option", { value: s }, s)));
+      sel.value = a.status;
+      return jobCard(a.job, [sel, h("button", { class: "g", onclick: () => { delete apps[id]; save("apps", apps); render(); } }, "Delete")]);
+    }) : [h("p", { class: "mut" }, "No applications tracked yet.")])];
+};
+
+const viewProfile = () => {
+  const name = h("input", { class: "grow", value: profile.name, placeholder: "Your name" });
+  const skills = h("textarea", { rows: 3, placeholder: "Skills, comma separated: python, sql, react" }, profile.skills.join(", "));
+  const resume = h("input", { class: "grow", value: profile.resume, placeholder: "https://link-to-your-resume" });
+  const msg = h("span", { class: "mut" });
+  return [h("div", { class: "card" },
+    h("h3", {}, "Your profile"), h("p", { class: "mut" }, "Saved only in this browser. Skills are used to rank jobs by match."),
+    h("div", { class: "row" }, name), h("p", {}, skills), h("div", { class: "row" }, resume),
+    h("p", { class: "row" },
+      h("button", { class: "b", onclick: () => {
+        const r = resume.value.trim();
+        if (r && !safeUrl(r)) { msg.textContent = "Resume link must start with http:// or https://"; return; }
+        profile = { name: name.value.trim().slice(0, 100),
+          skills: [...new Set(skills.value.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 50), resume: r };
+        save("profile", profile); msg.textContent = "Saved ✓";
+      } }, "Save profile"),
+      h("button", { class: "g", onclick: () => { if (confirm("Delete all saved data from this browser?")) { ["profile", "saved", "apps"].forEach((k) => localStorage.removeItem("inthub_" + k)); location.reload(); } } }, "Clear my data"),
+      msg))];
+};
+
+/* ---------- shell ---------- */
+const TABS = { jobs: ["Jobs", viewJobs], saved: ["Saved", viewSaved], apps: ["Applications", viewApps], profile: ["Profile", viewProfile] };
+function render() {
+  $("#nav").replaceChildren(...Object.entries(TABS).map(([k, [label]]) =>
+    h("button", { class: k === tab ? "on" : "", onclick: () => { tab = k; render(); } }, label)));
+  $("#main").replaceChildren(...[TABS[tab][1]()].flat(Infinity).filter(Boolean));
+}
+render();
+fetchJobs("");
+</script>
+</body>
+</html>
